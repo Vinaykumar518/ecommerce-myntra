@@ -1,0 +1,59 @@
+# clean_data.py
+
+import pandas as pd
+
+# --- 1. Load the Raw Data ---
+# Load the CSV file into a pandas DataFrame.
+# We use a try-except block to handle potential file not found errors gracefully.
+try:
+    df_raw = pd.read_csv('myntra_sportswear_data.csv')
+    print("Successfully loaded the raw data.")
+except FileNotFoundError:
+    print("Error: myntra_sportswear_data.csv not found. Please make sure the file is in the correct directory.")
+    exit()
+
+# --- 2. Data Cleaning ---
+# Create a copy to avoid modifying the original DataFrame in memory.
+df_cleaned = df_raw.copy()
+
+# Check for any missing values in the entire DataFrame.
+if df_cleaned.isnull().sum().any():
+    print("Missing values found. Dropping rows with nulls.")
+    df_cleaned.dropna(inplace=True) # Drop rows with any null values for simplicity.
+else:
+    print("No missing values found.")
+
+# Ensure data types are correct.
+# ProductID should be a string/object as it's an identifier, not a number for calculation.
+df_cleaned['ProductID'] = df_cleaned['ProductID'].astype(str)
+# All other numeric columns should be numeric.
+numeric_cols = ['MRP', 'SalePrice', 'Rating', 'NumRatings']
+for col in numeric_cols:
+    df_cleaned[col] = pd.to_numeric(df_cleaned[col], errors='coerce') # 'coerce' will turn any non-numeric values into NaN
+
+# --- 3. Feature Engineering ---
+# Feature Engineering is creating new, informative columns from the existing data.
+
+# Calculate the discount percentage and round it.
+# We add a small number (1e-9) to MRP to avoid division by zero errors if MRP is 0.
+df_cleaned['DiscountPercentage'] = round(((df_cleaned['MRP'] - df_cleaned['SalePrice']) / (df_cleaned['MRP'] + 1e-9)) * 100, 2)
+print("Created 'DiscountPercentage' column.")
+
+# Create price tiers to categorize products (e.g., Entry-Level, Mid-Range, Premium).
+# This helps in analyzing strategy across different price segments.
+def assign_price_tier(price):
+    if price < 2000:
+        return 'Entry-Level'
+    elif 2000 <= price < 5000:
+        return 'Mid-Range'
+    else:
+        return 'Premium'
+
+df_cleaned['PriceTier'] = df_cleaned['SalePrice'].apply(assign_price_tier)
+print("Created 'PriceTier' column.")
+
+# --- 4. Export the Cleaned Data ---
+# Save the enhanced DataFrame to a new CSV file. This file will be used in Excel.
+output_filename = 'myntra_cleaned_data.xlsx'
+df_cleaned.to_excel(output_filename, index=False, engine='openpyxl')
+print(f"Data cleaning and feature engineering complete. Cleaned data saved to '{output_filename}'.")
